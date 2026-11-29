@@ -38,6 +38,9 @@
   - [3.2. Objetivos específicos](#32-objetivos-específicos)
 - [4. Análisis Previo y Estudio de Viabilidad](#4-análisis-previo-y-estudio-de-viabilidad)
   - [4.1. Requisitos Funcionales y No Funcionales](#41-requisitos-funcionales-y-no-funcionales)
+  - [4.2. Tecnologías, lenguajes y herramientas seleccionadas](#42-tecnologías-lenguajes-y-herramientas-seleccionadas)
+  - [4.3. Justificación de las decisiones técnicas adoptadas](#43-justificación-de-las-decisiones-técnicas-adoptadas)
+  - [4.4. Estudio de viabilidad técnica, económica y temporal](#44-estudio-de-viabilidad-técnica-económica-y-temporal)
 
 </div>
 
@@ -157,3 +160,60 @@ Siguiendo una estrategia de desarrollo incremental, los requisitos funcionales s
 * **RNF-04 (Rendimiento y disponibilidad frente a fallos externos):** Las búsquedas locales en mostrador responderán en menos de 300 ms. Las peticiones externas a CIMA contarán con tiempos máximos de espera (*timeouts*) controlados para evitar que una caída de la AEMPS congele la caja.
 * **RNF-05 (Portabilidad y despliegue reproducible):** Toda la aplicación estará contenerizada mediante Docker para garantizar una ejecución idéntica en cualquier equipo de evaluación sin dependencias complejas.
 * **RNF-06 (Usabilidad y accesibilidad):** La interfaz web funcionará de forma fluida sin recargas de página (*SPA*), adaptada a pantallas de mostrador y cumpliendo criterios de contraste y legibilidad accesibles (WCAG 2.1 AA).
+
+### 4.2. Tecnologías, lenguajes y herramientas seleccionadas
+
+Para el desarrollo de **PharmaFlow** se ha definido una arquitectura web moderna, desacoplada y basada en estándares empresariales de 2º DAW:
+
+| Área | Tecnología / Herramienta | Función dentro del proyecto |
+| :--- | :--- | :--- |
+| **Backend (Servidor)** | **Java 21 + Spring Boot 3** (Spring Security, Spring Data JPA) | Lógica de negocio, API RESTful, control de permisos RBAC en servidor y conexión con la API CIMA. |
+| **Frontend (Cliente)** | **React + TypeScript + Vite + Tailwind CSS** | Interfaz web fluida (SPA) para mostrador (POS), almacén y panel de dirección. |
+| **Base de Datos** | **PostgreSQL 16 + pgAdmin 4** | Almacenamiento relacional transaccional (ACID) de productos, lotes, clientes, ventas y auditoría. |
+| **Contenedores** | **Docker & Docker Compose** | Empaquetado aislado de la base de datos y servicios para garantizar un despliegue idéntico en cualquier equipo. |
+| **Entornos de Desarrollo (IDE)** | **IntelliJ IDEA** (Backend) y **Visual Studio Code** (Frontend y Docs) | Desarrollo especializado en Java/Spring Boot por un lado, y TypeScript/React/Markdown por otro. |
+| **Modelado y Diseño** | **draw.io** y **Figma** | Elaboración de diagramas UML/Entidad-Relación y diseño de bocetos (*wireframes*). |
+| **Control de Versiones y Pruebas** | **Git + GitHub** (`main`, `develop`, `feature/*`) y **Postman** | Trazabilidad del código por ramas y verificación de peticiones de la API REST. |
+
+### 4.3. Justificación de las decisiones técnicas adoptadas
+
+Cada herramienta ha sido seleccionada tras comparar sus ventajas frente a las principales alternativas del mercado en el contexto de una oficina de farmacia:
+
+1. **Backend — Java 21 + Spring Boot 3 (frente a Java clásico, Node.js/Express, PHP/Laravel o Python):**
+   * *Solidez empresarial en entornos críticos:* Las principales empresas del sector financiero, asegurador y sanitario apuestan por **Java** porque es un lenguaje **compilado y fuertemente tipado**. En una farmacia —donde se manejan datos sensibles de salud, dispensación de psicótropos/estupefacientes, recetas, importes exactos y márgenes comerciales—, esta característica aporta una **seguridad y fiabilidad superior**, detectando incoherencias de tipos en compilación antes de llegar a producción.
+   * *Frente a Java clásico (Servlets / JDBC):* Evita configuraciones XML extensas, servidores Tomcat externos y consultas SQL repetitivas a mano, ya que Spring Boot integra el servidor y automatiza la persistencia con **Spring Data JPA**.
+   * *Frente a Node.js (Express), PHP (Laravel) o Python (FastAPI):* Frente a lenguajes de tipado dinámico o frameworks minimalistas sin estructura fija, Spring Boot impone una **arquitectura limpia por capas** (`Controller → Service → Repository`) y aporta **Spring Security**, uno de los estándares más auditados del mercado para garantizar que el control de acceso por roles (RBAC) se valide siempre en el servidor.
+
+2. **Frontend — React + TypeScript + Vite + Tailwind CSS (frente a Angular, Vue.js o JavaScript puro):**
+   * *Frente a Angular:* Angular es un *framework* completo muy rígido y pesado con una curva de aprendizaje elevada. React es más ligero, flexible, está basado en componentes reutilizables (ideales para las tarjetas de producto o el carrito de caja) y es actualmente la librería con mayor demanda laboral.
+   * *Frente a Vue.js:* Aunque Vue es muy intuitivo, React cuenta con un ecosistema más amplio de librerías para cuadros de mando y gráficos (como *Recharts*) y mayor presencia en entornos empresariales.
+   * *Por qué TypeScript frente a JavaScript puro:* TypeScript añade verificación de tipos en el editor (*type-safety*), asegurando que las estructuras de medicamentos, lotes y respuestas JSON de la API coincidan exactamente con las del backend Java y evitando fallos silenciosos en pantalla.
+   * *Por qué Vite y Tailwind CSS:* Vite sustituye a herramientas lentas antiguas como *Create React App* con arranque instantáneo; Tailwind CSS permite construir una interfaz sanitaria limpia y responsiva sin mantener hojas CSS gigantes.
+
+3. **Base de Datos — PostgreSQL 16 (frente a MySQL o bases NoSQL como MongoDB):**
+   * *Frente a MongoDB (NoSQL):* Un sistema farmacéutico con inventario, lotes, ventas, fianzas de clientes y trazabilidad legal exige relaciones estrictas entre tablas y **transacciones atómicas (ACID)** para que nunca se descuadre el stock si falla una operación a mitad; esto lo garantiza una base de datos relacional.
+   * *Frente a MySQL:* PostgreSQL ofrece un cumplimiento del estándar SQL más estricto, mejor rendimiento en consultas analíticas complejas (informes de facturación y alertas de caducidad), soporte nativo **`JSONB`** para almacenar datos complementarios de CIMA y disparadores (*triggers*) robustos para proteger el registro de auditoría.
+
+4. **IDEs — IntelliJ IDEA + Visual Studio Code (frente a Eclipse o usar un único editor):**
+   * *IntelliJ IDEA frente a Eclipse y VS Code en Java:* Aunque Eclipse es habitual en entornos educativos, resulta más lento y pesado para proyectos Spring Boot modernos. IntelliJ IDEA es el estándar profesional para Java: analiza anotaciones de Spring al vuelo, gestiona Maven de forma fluida y permite refactorizar clases de forma segura.
+   * *VS Code para el Frontend y documentación:* Es mucho más ligero que abrir dos instancias pesadas de IntelliJ para TypeScript, Tailwind, Docker y redacción en Markdown.
+
+5. **Infraestructura y Diseño — Docker, draw.io, Git/GitHub y Postman:**
+   * **Docker & Docker Compose:** Evita el problema de *"en mi equipo sí funciona"* al aislar PostgreSQL, pgAdmin y la aplicación en contenedores reproducibles en macOS, Windows o Linux.
+   * **draw.io y Figma:** Permiten diseñar diagramas UML/ERD versionables y bocetos de interfaz limpios antes de escribir código.
+   * **Postman:** Permite probar y validar cada *endpoint* de la API REST (incluyendo bloqueos de seguridad por roles) de forma independiente al Frontend.
+
+### 4.4. Estudio de viabilidad técnica, económica y temporal
+
+* **Viabilidad técnica:** La arquitectura desacoplada basada en API REST (*Spring Boot*) y cliente SPA (*React*) permite escalar ambos extremos de forma independiente y adaptarse tanto a un terminal único de mostrador como a futuras farmacias multi-puesto. El uso de **Docker** garantiza que el sistema pueda desplegarse en servidores locales de farmacia o en infraestructura *cloud* sin fricción. Asimismo, la integración con la API pública CIMA de la AEMPS se realiza mediante estándares REST abiertos, y la interfaz funciona tanto con teclado/ratón como con lectores USB convencionales de código de barras sin requerir hardware propietario cerrado.
+* **Viabilidad económica:**
+  * *Coste de desarrollo y licencias:* **0 €** en licencias de software gracias al uso de tecnologías *Open Source* consolidadas en producción (*Java, Spring Boot, React, PostgreSQL, Docker*), eliminando la dependencia de licencias privativas costosas.
+  * *Coste operativo y modelo escalable:* En producción, el despliegue contenerizado en infraestructura *cloud* requiere una inversión mensual mínima de servidor y base de datos gestionada, fácilmente sostenible frente al elevado coste de instalación, licencias y mantenimiento presencial de los ERPs tradicionales de escritorio.
+* **Viabilidad temporal:** La hoja de ruta del proyecto se planifica de forma iterativa e incremental, asegurando primero un **Producto Mínimo Viable (MVP)** operativo y robusto antes de incorporar módulos avanzados de automatización:
+
+| Hito / Fase | Periodo estimado | Objetivo y entregable técnico |
+| :--- | :--- | :--- |
+| **Fase 1: Definición de Producto** | Noviembre – Diciembre 2026 | Análisis de necesidades del sector farmacéutico, alcance funcional y arquitectura conceptual. |
+| **Fase 2: Arquitectura y Modelado** | Diciembre 2026 – Enero 2027 | Especificación de requisitos MVP, modelado relacional PostgreSQL, diagramas UML y prototipos UI (*wireframes*). |
+| **Fase 3: Desarrollo MVP y QA** | Enero – Marzo 2027 | Construcción del backend seguro (RBAC/JWT), POS web, inventario FEFO/lotes, integración CIMA y pruebas automatizadas. |
+| **Fase 4: Despliegue y Ampliaciones** | Marzo – Abril 2027 | Despliegue en entorno *cloud* productivo, validación integral e incorporación modular de WhatsApp y asistente IA. |
