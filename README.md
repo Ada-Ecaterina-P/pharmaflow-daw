@@ -33,5 +33,5 @@
 
 ## Documentación
 
-* [Primera Entrega — Análisis y Planteamiento del Proyecto](docs/entregas/PRIMERA_ENTREGA_PHARMAFLOW.md) *(Completada — 9,5/10)*
+* [Primera Entrega — Análisis y Planteamiento del Proyecto](docs/entregas/PRIMERA_ENTREGA_PHARMAFLOW.md) *(Completada)*
 * [Segunda Entrega — Análisis, Viabilidad y Diseño del Proyecto](docs/entregas/SEGUNDA_ENTREGA_PHARMAFLOW.md) *(En curso)*
