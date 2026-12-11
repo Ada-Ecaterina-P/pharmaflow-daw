@@ -25,6 +25,7 @@
 
 ## Índice de Contenidos
 
+- [Índice de Contenidos](#índice-de-contenidos)
 - [1. Resumen o Introducción](#1-resumen-o-introducción)
   - [1.1. Presentación del proyecto y finalidad](#11-presentación-del-proyecto-y-finalidad)
   - [1.2. Justificación de la elección del tema](#12-justificación-de-la-elección-del-tema)
@@ -38,9 +39,14 @@
   - [3.2. Objetivos específicos](#32-objetivos-específicos)
 - [4. Análisis Previo y Estudio de Viabilidad](#4-análisis-previo-y-estudio-de-viabilidad)
   - [4.1. Requisitos Funcionales y No Funcionales](#41-requisitos-funcionales-y-no-funcionales)
+    - [4.1.1. Requisitos Funcionales — Núcleo Prioritario (MVP)](#411-requisitos-funcionales--núcleo-prioritario-mvp)
+    - [4.1.2. Requisitos Funcionales — Ampliación Opcional (Fase 2)](#412-requisitos-funcionales--ampliación-opcional-fase-2)
+    - [4.1.3. Requisitos No Funcionales (RNF)](#413-requisitos-no-funcionales-rnf)
   - [4.2. Tecnologías, lenguajes y herramientas seleccionadas](#42-tecnologías-lenguajes-y-herramientas-seleccionadas)
   - [4.3. Justificación de las decisiones técnicas adoptadas](#43-justificación-de-las-decisiones-técnicas-adoptadas)
   - [4.4. Estudio de viabilidad técnica, económica y temporal](#44-estudio-de-viabilidad-técnica-económica-y-temporal)
+- [5. Diseño de la Aplicación](#5-diseño-de-la-aplicación)
+  - [5.1. Arquitectura del sistema: capas, módulos y patrones de diseño](#51-arquitectura-del-sistema-capas-módulos-y-patrones-de-diseño)
 
 </div>
 
@@ -91,7 +97,7 @@ Estos sistemas heredados presentan interfaces poco intuitivas, una curva de apre
 
 Tras analizar la operativa diaria de una oficina de farmacia, se identifican cinco carencias principales que motivan el desarrollo de **PharmaFlow**:
 
-1. **Mermas económicas por falta de control preventivo de caducidades:** Cuando el inventario no prioriza la salida por fecha de caducidad (criterio FEFO, *First Expired, First Out*) ni genera alertas tempranas antes de que un lote alcance los últimos 3 meses de vida útil, los medicamentos caducados se convierten en pérdidas directas no recuperables.
+1. **Mermas económicas por falta de control preventivo de caducidades:** Cuando el inventario no prioriza la salida por fecha de caducidad (criterio FEFO, *First Expired, First Out*) ni genera alertas tempranas antes de que un lote alcance los últimos 3 meses de vida útil, los medicamentos caducados se convierten en pérdidas directas.
 2. **Fidelización manual y pérdida de oportunidades comerciales:** Los programas clásicos carecen de un motor ágil de CRM que aplique automáticamente descuentos personalizados según el perfil del paciente (por ejemplo, mayores de 65 años o familias en etapa de puericultura), o que automatice recordatorios y avisos de llegada de encargos.
 3. **Descontrol en saldos y "fianzas" de clientes:** La dispensación adelantada de medicación pendiente de receta o el registro de pagos parciales suele anotarse de forma informal, generando errores de caja y dificultad para auditar las deudas acumuladas.
 4. **Lentitud en la consulta de información farmacológica en mostrador:** Ante dudas rápidas de un paciente sobre posología, contraindicaciones o desabastecimientos, el farmacéutico se ve obligado a abrir portales externos y navegar por prospectos en PDF de gran extensión, ralentizando la atención en horas punta.
@@ -217,3 +223,34 @@ Cada herramienta ha sido seleccionada tras comparar sus ventajas frente a las pr
 | **Fase 2: Arquitectura y Modelado** | Diciembre 2026 – Enero 2027 | Especificación de requisitos MVP, modelado relacional PostgreSQL, diagramas UML y prototipos UI (*wireframes*). |
 | **Fase 3: Desarrollo MVP y QA** | Enero – Marzo 2027 | Construcción del backend seguro (RBAC/JWT), POS web, inventario FEFO/lotes, integración CIMA y pruebas automatizadas. |
 | **Fase 4: Despliegue y Ampliaciones** | Marzo – Abril 2027 | Despliegue en entorno *cloud* productivo, validación integral e incorporación modular de WhatsApp y asistente IA. |
+
+## 5. Diseño de la Aplicación
+
+### 5.1. Arquitectura del sistema: capas, módulos y patrones de diseño
+
+**PharmaFlow** adopta una **arquitectura cliente-servidor desacoplada basada en API REST**, separando completamente la interfaz de usuario (SPA en React) de la lógica de negocio y el acceso a datos (servidor en Java Spring Boot + PostgreSQL).
+
+#### Estructura por capas y flujo de comunicación
+
+1. **Capa de Presentación (Frontend SPA — React + TypeScript):** Se ejecuta en el navegador del terminal de mostrador, almacén o dirección. Se comunica con el servidor exclusivamente mediante peticiones HTTP/HTTPS en formato JSON, adjuntando el *token* JWT en la cabecera de autorización.
+2. **Capa de Seguridad (Spring Security + Filtro JWT):** Intercepta cada petición entrante en el servidor antes de llegar a la lógica de negocio, validando la firma del *token*, su fecha de expiración y comprobando el rol del usuario (*Titular*, *Mostrador* o *Almacén*).
+3. **Capa de Negocio y Control (Backend — Spring Boot):** Organizada internamente en tres niveles:
+   * **Controladores REST (`Controller`):** Exponen los *endpoints* agrupados por módulos (`/api/auth`, `/api/productos`, `/api/pedidos`, `/api/ventas`, `/api/clientes`, `/api/cima`).
+   * **Servicios (`Service`):** Contienen las reglas de negocio farmacéuticas: cálculo de margen comercial (+30 %), motor de descuento `PharmaFlow +65` según el Código Nacional (`< 6` vs `>= 6`), priorización FEFO de lotes, validación obligatoria de paciente/adquirente/colegiado en psicótropos, estupefacientes o veterinaria, y cálculo de estadísticas.
+   * **Conector Externo (`CimaIntegrationService`):** Gestiona las consultas en tiempo real a la API REST de la AEMPS con tiempos de espera limitados (*timeouts*). Si un medicamento no existe en CIMA o el servicio gubernamental sufre una caída, el conector captura la excepción y devuelve una respuesta controlada informando al usuario, sin interrumpir nunca el cobro en caja.
+4. **Capa de Persistencia (Repositorios JPA + PostgreSQL 16):** Traduce las entidades Java a consultas SQL transaccionales (ACID), garantizando la integridad de existencias, lotes y deudas.
+
+En el siguiente diagrama se detalla la comunicación completa entre capas durante el flujo de una venta con consulta opcional a CIMA:
+
+<div class="diagrama-caja">
+
+![Flujo de arquitectura en capas y comunicación de PharmaFlow](../diagramas/flujo_arquitectura_capas.drawio.png)
+
+</div>
+
+#### Patrones de diseño aplicados
+
+* **Arquitectura en Capas (*Layered Architecture*):** Desacopla presentación, control, lógica de negocio y persistencia, facilitando el mantenimiento y las pruebas unitarias.
+* **Patrón DTO (*Data Transfer Object*):** Desacopla las tablas reales de la base de datos de los objetos JSON enviados al navegador, evitando exponer campos sensibles (como *hashes* de contraseñas) o información innecesaria.
+* **Patrón Repository (Spring Data JPA):** Abstrae las operaciones de acceso a PostgreSQL mediante interfaces limpias.
+* **Patrón Adapter / Facade (Integración CIMA):** Encapsula la complejidad del formato JSON devuelto por la AEMPS en un servicio único, protegiendo al resto del sistema frente a cambios o fallos de la API externa.
