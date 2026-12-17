@@ -48,6 +48,8 @@
 - [5. Diseño de la Aplicación](#5-diseño-de-la-aplicación)
   - [5.1. Arquitectura del sistema: capas, módulos y patrones de diseño](#51-arquitectura-del-sistema-capas-módulos-y-patrones-de-diseño)
   - [5.2. Modelo de Datos y Diagrama Entidad-Relación (ERD)](#52-modelo-de-datos-y-diagrama-entidad-relación-erd)
+  - [5.3. Diagramas UML](#53-diagramas-uml)
+    - [5.3.1. Diagrama de Casos de Uso](#531-diagrama-de-casos-de-uso)
 
 </div>
 
@@ -285,10 +287,28 @@ La persistencia de **PharmaFlow** se ha modelado sobre una base de datos relacio
 * **Claves Foráneas (`FK`) con restricciones:** Impiden crear registros huérfanos (por ejemplo, una línea de venta sin lote válido) o eliminar productos/usuarios que ya tengan historial comercial.
 * **Transacciones ACID:** Cada venta y cada recepción de albarán se ejecutan como una unidad atómica (*"todo o nada"*), garantizando que el stock y la facturación permanezcan siempre sincronizados.
 
-<div class="salto-pagina"></div>
-
-<div class="diagrama-grande">
+<div class="diagrama-medio">
 
 ![Diagrama Entidad-Relación (ERD) de PharmaFlow](../diagramas/erd_pharmaflow.drawio.png)
+
+</div>
+
+<div class="salto-pagina"></div>
+
+### 5.3. Diagramas UML
+
+Para modelar el comportamiento, los permisos y la estructura orientada a objetos del sistema en Java, se incluyen los tres diagramas UML fundamentales: Casos de Uso, Clases y Secuencia.
+
+#### 5.3.1. Diagrama de Casos de Uso
+
+Este diagrama representa la interacción de los tres perfiles internos de la farmacia y la API externa de la AEMPS con las funcionalidades del sistema, aplicando **herencia de actores** para el *Titular / Manager*:
+
+* **Farmacéutico / Técnico en Mostrador:** Opera el Punto de Venta (POS) con cálculo automático de descuentos (`PharmaFlow +65`), registra dispensaciones especiales (psicótropos, estupefacientes y veterinaria), gestiona fichas de clientes/fianzas, consulta CIMA, realiza altas de productos (+30 % de margen), emite pedidos/encargos y recepciona albaranes.
+* **Personal de Almacén:** Da de alta productos, recepciona albaranes de proveedores y realiza la regularización de lotes y caducidades, teniendo bloqueadas las ventas y los pedidos a cooperativas.
+* **Titular / Manager:** Hereda los permisos operativos de ambos perfiles y añade el acceso exclusivo al panel de analítica financiera, registro de auditoría RGPD y gestión de usuarios.
+
+<div class="diagrama-uml-medio">
+
+![Diagrama de Casos de Uso UML de PharmaFlow](../diagramas/casos_uso_pharmaflow.drawio.png)
 
 </div>

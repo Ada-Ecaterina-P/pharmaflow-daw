@@ -160,6 +160,32 @@ blockquote {
   display: inline-block;
 }
 
+.diagrama-medio {
+  text-align: center;
+  margin: 12px 0;
+  page-break-inside: avoid;
+}
+
+.diagrama-medio img {
+  max-width: 100%;
+  max-height: 550px;
+  height: auto;
+  display: inline-block;
+}
+
+.diagrama-uml-medio {
+  text-align: center;
+  margin: 12px 0;
+  page-break-inside: avoid;
+}
+
+.diagrama-uml-medio img {
+  max-width: 100%;
+  max-height: 440px;
+  height: auto;
+  display: inline-block;
+}
+
 .diagrama-grande {
   text-align: center;
   margin: 10px 0;
