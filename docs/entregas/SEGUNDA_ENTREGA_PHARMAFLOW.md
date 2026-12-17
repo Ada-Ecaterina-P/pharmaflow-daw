@@ -47,6 +47,7 @@
   - [4.4. Estudio de viabilidad técnica, económica y temporal](#44-estudio-de-viabilidad-técnica-económica-y-temporal)
 - [5. Diseño de la Aplicación](#5-diseño-de-la-aplicación)
   - [5.1. Arquitectura del sistema: capas, módulos y patrones de diseño](#51-arquitectura-del-sistema-capas-módulos-y-patrones-de-diseño)
+  - [5.2. Modelo de Datos y Diagrama Entidad-Relación (ERD)](#52-modelo-de-datos-y-diagrama-entidad-relación-erd)
 
 </div>
 
@@ -254,3 +255,40 @@ En el siguiente diagrama se detalla la comunicación completa entre capas durant
 * **Patrón DTO (*Data Transfer Object*):** Desacopla las tablas reales de la base de datos de los objetos JSON enviados al navegador, evitando exponer campos sensibles (como *hashes* de contraseñas) o información innecesaria.
 * **Patrón Repository (Spring Data JPA):** Abstrae las operaciones de acceso a PostgreSQL mediante interfaces limpias.
 * **Patrón Adapter / Facade (Integración CIMA):** Encapsula la complejidad del formato JSON devuelto por la AEMPS en un servicio único, protegiendo al resto del sistema frente a cambios o fallos de la API externa.
+
+### 5.2. Modelo de Datos y Diagrama Entidad-Relación (ERD)
+
+La persistencia de **PharmaFlow** se ha modelado sobre una base de datos relacional en **PostgreSQL 16**, diseñada para garantizar la consistencia de stock, facturación y trazabilidad legal sin duplicidad de información.
+
+#### Estructura de entidades por bloques funcionales
+
+1. **Seguridad y Auditoría (`ROLES`, `USUARIOS`, `AUDITORIA_RGPD`):**
+   * `ROLES` (`1:N` con `USUARIOS`) define los tres perfiles de acceso (`ROLE_TITULAR`, `ROLE_MOSTRADOR`, `ROLE_ALMACEN`).
+   * `USUARIOS` separa su clave primaria técnica (`id`) del identificador de mostrador (`codigo_empleado`, `UK`) y almacena contraseñas cifradas irreversiblemente mediante BCrypt (`password_hash`). Los empleados dados de baja se desactivan (`activo = false`) sin borrarse para conservar el historial de operaciones.
+   * `AUDITORIA_RGPD` registra de forma inmutable (protegida contra `UPDATE` y `DELETE`) las acciones críticas realizadas por cada usuario.
+2. **Clientes y Fidelización (`CLIENTES`, `REGLAS_DESCUENTO`, `NOTIFICACIONES_LOG`):**
+   * `CLIENTES` utiliza exclusivamente datos ficticios durante desarrollo y pruebas. Almacena `fecha_nacimiento` para validar automáticamente la edad, su `modalidad_fidelizacion` (`PHARMAFLOW` o `PHARMAFLOW_65`), `saldo_favor` y `deuda_acumulada` (*fianzas*).
+   * `REGLAS_DESCUENTO` parametriza las promociones activas desde base de datos sin necesidad de modificar el código fuente.
+   * `NOTIFICACIONES_LOG` registra el historial de avisos (módulo opcional de WhatsApp).
+3. **Catálogo, Inventario y Proveedores (`CATEGORIAS`, `PRODUCTOS`, `LOTES`, `PROVEEDORES`, `PEDIDOS`, `LINEAS_PEDIDO`, `ALBARANES`, `LINEAS_ALBARAN`):**
+   * `PRODUCTOS` identifica cada referencia mediante `codigo_nacional` (`UK`), clasifica su `tipo_medicamento` (*Receta, OTC, Parafarmacia, Psicótropo, Estupefaciente, Veterinaria, Homeopatía*) y controla `stock_minimo`, `stock_maximo` y `unidades_encargadas`.
+   * `LOTES` (`1:N` desde `PRODUCTOS`) desglosa las existencias por número de lote y fecha de caducidad para aplicar el criterio FEFO y permitir la regularización manual de cajonera en productos sin QR *Datamatrix*.
+   * `PEDIDOS` y `LINEAS_PEDIDO` permiten tanto reposiciones de almacén como **encargos personalizados** para un cliente concreto mediante la clave foránea opcional `cliente_id`.
+   * `ALBARANES` (`0..1:N` desde `PEDIDOS`) y `LINEAS_ALBARAN` registran las entradas reales de proveedores (con restricción única compuesta por proveedor y número de albarán), actualizando el stock por lote.
+4. **Punto de Venta y Trazabilidad Legal (`VENTAS`, `LINEAS_VENTA`, `DISPENSACIONES_ESPECIALES`):**
+   * `VENTAS` y `LINEAS_VENTA` enlazan cada ticket con el empleado que realizó el cobro, el cliente (opcional), los productos y los lotes descontados.
+   * `DISPENSACIONES_ESPECIALES` (`1:0..1` con `LINEAS_VENTA`) exige obligatoriamente los datos del paciente, del adquirente (DNI) y del médico o veterinario (número de colegiado) cuando se dispensa un *Psicótropo*, *Estupefaciente* o receta *Veterinaria*.
+
+#### Garantía de integridad referencial y consistencia
+
+* **Claves Primarias (`PK`) y Únicas (`UK`):** Todas las tablas utilizan claves primarias numéricas autoincrementales independientes de los códigos de negocio (`codigo_nacional`, `dni_nie`, `codigo_empleado`, `numero_pedido`), evitando rupturas si cambia una nomenclatura.
+* **Claves Foráneas (`FK`) con restricciones:** Impiden crear registros huérfanos (por ejemplo, una línea de venta sin lote válido) o eliminar productos/usuarios que ya tengan historial comercial.
+* **Transacciones ACID:** Cada venta y cada recepción de albarán se ejecutan como una unidad atómica (*"todo o nada"*), garantizando que el stock y la facturación permanezcan siempre sincronizados.
+
+<div class="salto-pagina"></div>
+
+<div class="diagrama-grande">
+
+![Diagrama Entidad-Relación (ERD) de PharmaFlow](../diagramas/erd_pharmaflow.drawio.png)
+
+</div>
